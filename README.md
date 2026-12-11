@@ -130,3 +130,21 @@ call search_mkdocs_docs(query='site_description setting') AND get_time.
 - answers are long, it dumps most of the 3 chunks
 - small paraphrasing mistakes: says nav titles come from page names even tho its own example sets them, says not_in_nav is "available in 1.6+" but the docs say new in 1.5, changed in 1.6
 - the copyright line format is the model putting the setting together with the year, the docs only say what the setting is (`default: null`)
+
+## Bonus: running app
+a small web app around the same agent. fastapi backend in `app/backend/`, react chat in `app/frontend/`, and an ollama container that only does the embeddings (`nomic-embed-text`, cpu is fine)
+
+the llm runs on ollama cloud, not locally. the notebook traces above used `qwen3:4b-instruct` on colab, the app uses `gpt-oss:120b` by default (change it with `MODEL` in `.env`). so the answers wont match the traces word for word
+
+**run it:**
+1. `cp .env.example .env` and put your ollama api key in `OLLAMA_API_KEY` (from ollama.com/settings/keys)
+2. `docker compose up --build`
+3. open http://localhost:3000
+
+first start takes a few min: ollama pulls the embedding model, then the backend clones the mkdocs repo, builds cli.md and fills chroma. after that the db is kept in a docker volume so it skips this
+
+the key stays in the backend container, the frontend only talks to `/chat`:
+```
+POST /chat  {"question": "...", "thread_id": "..."}
+→ {"answer": "...", "tools": [{"name": "search_mkdocs_docs", "args": {"query": "..."}}]}
+```

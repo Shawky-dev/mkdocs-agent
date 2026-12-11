@@ -1,0 +1,34 @@
+services:
+  ollama:
+    image: ollama/ollama
+    entrypoint: ["sh", "-c", "ollama serve & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull nomic-embed-text; wait"]
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "show", "nomic-embed-text"]
+      interval: 5s
+      retries: 60
+
+  backend:
+    build: app/backend
+    env_file: .env
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - backend-data:/app/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  frontend:
+    build: app/frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  ollama:
+  backend-data:
