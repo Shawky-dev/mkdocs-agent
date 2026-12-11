@@ -16,8 +16,6 @@ venv/
 .vscode/
 .idea/
 
-# Secrets
-.env
 
 # Frontend
 node_modules/

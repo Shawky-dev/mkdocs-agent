@@ -20,8 +20,8 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, thread_id: threadId }),
       });
-      if (!res.ok) throw new Error(`server said ${res.status}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `server said ${res.status}`);
       setMessages((m) => [...m, { role: "agent", text: data.answer, tools: data.tools }]);
     } catch (err) {
       setMessages((m) => [...m, { role: "agent", text: `Error: ${err.message}`, tools: [] }]);

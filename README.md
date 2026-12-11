@@ -132,19 +132,37 @@ call search_mkdocs_docs(query='site_description setting') AND get_time.
 - the copyright line format is the model putting the setting together with the year, the docs only say what the setting is (`default: null`)
 
 ## Bonus: running app
-a small web app around the same agent. fastapi backend in `app/backend/`, react chat in `app/frontend/`, and an ollama container that only does the embeddings (`nomic-embed-text`, cpu is fine)
+a small web app around the same agent. fastapi backend in `app/backend/`, react chat in `app/frontend/`, and an ollama container that only does the embeddings (`nomic-embed-text`, cpu is fine, same as the notebook)
 
-the llm runs on ollama cloud, not locally. the notebook traces above used `qwen3:4b-instruct` on colab, the app uses `gpt-oss:120b` by default (change it with `MODEL` in `.env`). so the answers wont match the traces word for word
+**model:** the app uses `deepseek-v4.1-flash` through OpenCode Go (openai compatible api, `https://opencode.ai/zen/go/v1`). i started with ollama cloud but the free tier had no credits left, every cloud model gave a 402. all the traces in deliverable 7 are from the notebook with local `qwen3:4b-instruct`, so the app's answers wont match them word for word
+
+you can switch the llm in `.env`:
+| `LLM_PROVIDER` | what it uses | key |
+|---|---|---|
+| `opencode` (default) | OpenCode Go, `LLM_MODEL=deepseek-v4.1-flash` | `OPENCODE_API_KEY` |
+| `ollama-cloud` | ollama.com, e.g. `gpt-oss:120b` | `OLLAMA_API_KEY` |
+| `ollama` | the local ollama container, e.g. `qwen3:4b-instruct` (pull it first: `docker compose exec ollama ollama pull qwen3:4b-instruct`) | none |
+
+`LLM_BASE_URL` and `LLM_MODEL` are optional, each provider has a default
 
 **run it:**
-1. `cp .env.example .env` and put your ollama api key in `OLLAMA_API_KEY` (from ollama.com/settings/keys)
+1. `cp .env.example .env` and fill in your key
 2. `docker compose up --build`
 3. open http://localhost:3000
 
-first start takes a few min: ollama pulls the embedding model, then the backend clones the mkdocs repo, builds cli.md and fills chroma. after that the db is kept in a docker volume so it skips this
+first start takes a few min: ollama pulls the embedding model, then the backend clones the mkdocs repo, builds cli.md and fills chroma (94 chunks, same as the notebook). after that the db is kept in a docker volume so it skips this
 
 the key stays in the backend container, the frontend only talks to `/chat`:
 ```
 POST /chat  {"question": "...", "thread_id": "..."}
 → {"answer": "...", "tools": [{"name": "search_mkdocs_docs", "args": {"query": "..."}}]}
 ```
+if the llm call fails the ui shows why (like `invalid API key` or `out of credits`) instead of a plain 500
+
+**same 4 questions through the app (deepseek-v4.1-flash):**
+| question | tools called (args) | right? |
+|---|---|---|
+| How do I add a page to the navigation? | `search_mkdocs_docs(query="nav configuration pages navigation")` | ✅ |
+| What's today's date? | `get_time(timezone="UTC")` | ✅ |
+| Give me the copyright line for my mkdocs.yml with the current year. | `search_mkdocs_docs(query="copyright setting")` + `get_time(timezone="UTC")` | ✅ |
+| Hi, what can you help me with? | none | ✅ |

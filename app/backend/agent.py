@@ -3,8 +3,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from langchain_core.messages import SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -29,6 +31,30 @@ SYSTEM = (
 )
 
 
+def make_llm():
+    provider = os.getenv("LLM_PROVIDER") or "opencode"
+    model = os.getenv("LLM_MODEL")
+    base_url = os.getenv("LLM_BASE_URL")
+    if provider == "opencode":
+        return ChatOpenAI(
+            model=model or "deepseek-v4.1-flash",
+            base_url=base_url or "https://opencode.ai/zen/go/v1",
+            api_key=os.environ["OPENCODE_API_KEY"],
+            default_headers={"User-Agent": "mkdocs-agent/1.0"},  # go wants the app's own user agent
+            temperature=0,
+        )
+    if provider == "ollama-cloud":
+        return ChatOllama(
+            model=model or "gpt-oss:120b",
+            base_url=base_url or "https://ollama.com",
+            client_kwargs={"headers": {"Authorization": f"Bearer {os.environ['OLLAMA_API_KEY']}"}},
+            temperature=0,
+        )
+    if provider == "ollama":
+        return ChatOllama(model=model or "qwen3:4b-instruct", base_url=base_url or os.getenv("OLLAMA_HOST"), temperature=0, num_ctx=8192)
+    raise ValueError(f"unknown LLM_PROVIDER {provider!r}, use opencode, ollama-cloud or ollama")
+
+
 def build_agent():
     vectorstore = get_vectorstore()
 
@@ -50,15 +76,13 @@ def build_agent():
         return datetime.now(ZoneInfo(timezone)).strftime("%A %d %B %Y, %H:%M")
 
     tools = [search_mkdocs_docs, get_time]
-    llm = ChatOllama(
-        model=os.getenv("MODEL", "gpt-oss:120b"),
-        base_url="https://ollama.com",
-        client_kwargs={"headers": {"Authorization": f"Bearer {os.environ['OLLAMA_API_KEY']}"}},
-        temperature=0,
-    ).bind_tools(tools)
+    llm = make_llm()
+    session = isinstance(llm, ChatOpenAI)  # opencode go needs one stable session id per conversation
+    llm = llm.bind_tools(tools)
 
-    def agent(state: MessagesState):
-        return {"messages": [llm.invoke([SystemMessage(SYSTEM)] + state["messages"])]}
+    def agent(state: MessagesState, config: RunnableConfig):
+        extra = {"extra_headers": {"x-opencode-session": f"ses_{config['configurable']['thread_id']}"}} if session else {}
+        return {"messages": [llm.invoke([SystemMessage(SYSTEM)] + state["messages"], **extra)]}
 
     builder = StateGraph(MessagesState)
     builder.add_node("agent", agent)
