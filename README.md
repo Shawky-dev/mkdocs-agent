@@ -132,7 +132,7 @@ call search_mkdocs_docs(query='site_description setting') AND get_time.
 - the copyright line format is the model putting the setting together with the year, the docs only say what the setting is (`default: null`)
 
 ## Bonus: running app
-a small web app around the same agent. fastapi backend in `app/backend/`, react chat in `app/frontend/`, and an ollama container that only does the embeddings (`nomic-embed-text`, cpu is fine, same as the notebook)
+a small web app around the same agent. fastapi backend in `app/backend/`, react chat in `app/frontend/` (shadcn/ui chat components + prompt-kit markdown and input, follows your light/dark setting), and an ollama container that only does the embeddings (`nomic-embed-text`, cpu is fine, same as the notebook)
 
 **model:** the app uses `deepseek-v4.1-flash` through OpenCode Go (openai compatible api, `https://opencode.ai/zen/go/v1`). i started with ollama cloud but the free tier had no credits left, every cloud model gave a 402. all the traces in deliverable 7 are from the notebook with local `qwen3:4b-instruct`, so the app's answers wont match them word for word
 
